@@ -149,6 +149,9 @@ spec:
               - $(POD_IP)
               - --port
               - "8100"
+              # disable annoying health check logs
+              - --disable-access-log-for-endpoints
+              - /health,/metrics
               - --gpu-memory-utilization
               - "0.86" # Boot precondition gate only; KV is sized explicitly below.
               - --kv-cache-memory-bytes

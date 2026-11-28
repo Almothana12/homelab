@@ -49,6 +49,8 @@ spec:
       # WebUI). Uvicorn takes the rightmost untrusted hop, so a client-forged
       # XFF cannot spoof its address.
       FORWARDED_ALLOW_IPS: "10.244.0.0/16,fd00:10:244::/48"
+      # disable annoying health check logs
+      LITELLM_DISABLE_ACCESS_LOG_PATHS: "/health/liveliness,/health/readiness"
 
     proxy_config:
       model_list:
