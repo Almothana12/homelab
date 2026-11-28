@@ -1,8 +1,5 @@
 # DeepSeek-V4.1-Flash-1017, EXL3 2.75 bpw (HeNryous), vLLM TP2 across gpu-1 and gpu-2.
-# Recipe: github.com/HeNryous/deepseek-v41-1017-dgx-spark (image v24, the published build of
-# serve/serve_example.sh). Their numbers on 2x Spark at 2000 MHz: ~57 tok/s 1 stream, ~91 at 3;
-# KLD 0.0201 / top-1 95.96 % against the native 1017 (their panel, not measured here).
-# The whole node: ~98 GiB weights per rank, so nothing else GPU-heavy may run on either Spark.
+# Recipe: github.com/HeNryous/deepseek-v41-1017-dgx-spark 
 apiVersion: leaderworkerset.x-k8s.io/v1
 kind: LeaderWorkerSet
 metadata:
@@ -57,7 +54,7 @@ spec:
           # 1. Weights into one folder on this node's disk. vLLM cannot fetch this itself: the
           #    Engram tables live in a second repo. hf skips finished files on a restart.
           - name: download
-            image: ghcr.io/henryous/deepseek-v41-1017-dgx-spark:v24
+            image: ghcr.io/henryous/deepseek-v41-1017-dgx-spark:v32
             imagePullPolicy: IfNotPresent
             command: [bash, -ceu]
             args:
@@ -105,7 +102,7 @@ spec:
           #    model can run the node out of memory (recipe, serve_example.sh). Cached in the PVC,
           #    so later starts only load them.
           - name: jit
-            image: ghcr.io/henryous/deepseek-v41-1017-dgx-spark:v24
+            image: ghcr.io/henryous/deepseek-v41-1017-dgx-spark:v32
             imagePullPolicy: IfNotPresent
             command:
               - python3
@@ -131,7 +128,7 @@ spec:
             volumeMounts: *mounts
         containers:
           - name: vllm
-            image: ghcr.io/henryous/deepseek-v41-1017-dgx-spark:v24
+            image: ghcr.io/henryous/deepseek-v41-1017-dgx-spark:v32
             imagePullPolicy: IfNotPresent
             command: [python3, /opt/dsv41/bootstrap.py]
             args:
@@ -308,7 +305,7 @@ spec:
         initContainers: *init
         containers:
           - name: vllm
-            image: ghcr.io/henryous/deepseek-v41-1017-dgx-spark:v24
+            image: ghcr.io/henryous/deepseek-v41-1017-dgx-spark:v32
             imagePullPolicy: IfNotPresent
             command: [python3, /opt/dsv41/bootstrap.py]
             # Must match the leader's model args exactly.
