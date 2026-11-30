@@ -40,6 +40,8 @@ spec:
       requests:
         memory: 64Mi
     features:
+      authapp:
+        enabled: true
       externalUserManagement:
         enabled: true
         oidc:
