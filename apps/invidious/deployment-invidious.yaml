@@ -22,7 +22,7 @@ spec:
       containers:
         # rolling tag pinned by digest: renovate bumps the digest on every new
         # build. note: invidious' "latest" tag is stale, "master" is the live one
-        - image: quay.io/invidious/invidious:master@sha256:997c78071b4ddd6071e491b3bac44737a88b5e0ea5c62a7139038ab9e160f509
+        - image: quay.io/invidious/invidious:master@sha256:3fc83e1c1ccc59fc843f169ccf56abae4d31fc73f0cd20365fb71b35c30d1633
           name: invidious
           resources:
             limits:
