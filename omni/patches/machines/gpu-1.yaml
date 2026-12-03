@@ -33,13 +33,3 @@ nodeIP:
   validSubnets:
     - 192.168.0.64/32
     - 2000::/3
----
-# TEMPORARY (2026-12 local-storage rebuild): drop the cluster-wide local-storage user volume
-# on gpu-1 only, so `talosctl wipe disk nvme0n1p5 --drop-partition` is allowed. The old
-# partition sits after a 149.4 GB unused gap (EPHEMERAL shrank to 150 GB on reinstall),
-# which grow cannot reach. Remove this document and sync again: Talos re-creates
-# u-local-storage right after EPHEMERAL at ~848 GB.
-apiVersion: v1alpha1
-kind: UserVolumeConfig
-name: local-storage
-$patch: delete
