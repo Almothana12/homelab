@@ -1,0 +1,380 @@
+# Recipe: recipes.vllm.ai/zai-org/GLM-5.3-Flash (variant=nvfp4).
+apiVersion: leaderworkerset.x-k8s.io/v1
+kind: LeaderWorkerSet
+metadata:
+  name: glm-53-flash
+spec:
+  replicas: 1
+  # LeaderReady would deadlock: the leader needs its worker to initialize TP.
+  startupPolicy: LeaderCreated
+  rolloutStrategy:
+    type: RollingUpdate
+    rollingUpdateConfiguration:
+      maxSurge: 0
+      maxUnavailable: 1
+  leaderWorkerTemplate:
+    size: 2
+    restartPolicy: RecreateGroupOnPodRestart
+    leaderTemplate:
+      metadata:
+        labels:
+          app.kubernetes.io/name: glm-53-flash
+          app.kubernetes.io/component: leader
+      spec:
+        nodeSelector:
+          kubernetes.io/arch: arm64
+          nvidia.com/gpu.product: NVIDIA-GB10-SHARED
+          kubernetes.io/hostname: gpu-1
+        securityContext:
+          runAsUser: 0
+          runAsGroup: 0
+          fsGroup: 0
+          seccompProfile:
+            type: RuntimeDefault
+        runtimeClassName: nvidia
+        hostNetwork: true
+        dnsPolicy: ClusterFirstWithHostNet
+        automountServiceAccountToken: false
+        terminationGracePeriodSeconds: 120
+        # Keep the leader and the worker of one group on separate physical nodes.
+        affinity:
+          podAntiAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              - topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: glm-53-flash
+                matchLabelKeys:
+                  - leaderworkerset.sigs.k8s.io/group-key
+        tolerations:
+          - key: nvidia.com/gpu
+            operator: Exists
+            effect: NoSchedule
+        initContainers: &init
+          - name: download
+            image: vllm/vllm-openai:v0.34.0
+            imagePullPolicy: IfNotPresent
+            command: [bash, -ceu]
+            args:
+              - |
+                hf download RedHatAI/GLM-5.3-Flash-NVFP4 \
+                  --revision 876680c2de38884f1539baeca8ca3918addc70c4 \
+                  --local-dir /data/model
+                test -s /data/model/model.safetensors.index.json
+            env:
+              - name: HF_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: hf-token
+                    key: token
+              - name: HF_ENDPOINT
+                value: http://olah.olah.svc.cluster.local
+              - name: HF_HOME
+                value: /data/huggingface
+            resources:
+              requests:
+                cpu: "2"
+                memory: 2Gi
+              limits:
+                memory: 8Gi
+            securityContext: &restricted
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ALL]
+            volumeMounts: &initMounts
+              - name: cache
+                mountPath: /data
+        containers:
+          - name: vllm
+            image: vllm/vllm-openai:v0.34.0
+            imagePullPolicy: IfNotPresent
+            command: [python3, /opt/vllm-bootstrap/bootstrap.py]
+            args:
+              - /data/model
+              - --served-model-name
+              - RedHatAI/GLM-5.3-Flash-NVFP4
+              # Native GLM5Next tokenizer/renderer (TokenizerMode in v0.34.0);
+              # required for the glm47 reasoning/think-tag handling below.
+              - --tokenizer-mode
+              - glm5_next
+              - --distributed-executor-backend
+              - mp
+              - --tensor-parallel-size
+              - $(LWS_GROUP_SIZE) # 2
+              - --nnodes
+              - $(LWS_GROUP_SIZE) # 2
+              - --node-rank
+              - $(LWS_WORKER_INDEX) # 0
+              - --master-port
+              - "29505"
+              - --host
+              - $(POD_IP)
+              - --port
+              - "8300"
+              # Boot precondition gate only (request_memory() compares this
+              # against node MemAvailable before weights load); it sizes nothing.
+              # 0.86 is the value the DeepSeek group boots with on these nodes.
+              - --gpu-memory-utilization
+              - "0.86"
+              # Per rank. 11 of the 45 layers keep a KV cache (~12.7 KiB/token
+              # at bf16), so one 262144-token request needs ~3.3 GiB; this holds
+              # one and a half of them. The other 34 layers hold a fixed-size
+              # recurrent state instead, which is counted per sequence, not per
+              # token. `--gpu-memory-utilization` is not a substitute: on GB10
+              # an explicit size is reproducible regardless of what else is
+              # resident during startup profiling.
+              - --kv-cache-memory-bytes
+              - 6G
+              - --max-model-len
+              - "262144"
+              - --max-num-seqs
+              - "4"
+              - --max-num-batched-tokens
+              - "8192"
+              - --enable-prefix-caching
+              # Full decode graphs only: piecewise capture costs memory this
+              # node does not have, and prefill gains little on 18B active.
+              - --compilation-config
+              - '{"cudagraph_mode":"FULL_DECODE_ONLY"}'
+              # FlashInfer autotuning grows driver-side memory with every new
+              # kernel shape, which on GB10 is host RAM (no swap on Talos GPU
+              # nodes). v0.34.0 enables it by default; this turns it back off.
+              - --kernel-config
+              - '{"enable_flashinfer_autotune":false}'
+              - --limit-mm-per-prompt
+              - '{"image":4,"video":0}'
+              - --mm-processor-cache-gb
+              - "0"
+              # The template defaults to reasoning_effort=max for anything that
+              # is not low/high, including OpenAI's `medium`. At GB10 decode
+              # speeds max means multi-minute answers. Request values override.
+              - --default-chat-template-kwargs
+              - '{"reasoning_effort":"low"}'
+              # No --speculative-config: the checkpoint's MTP draft layer is FP8,
+              # and an FP8/BF16 grouped-GEMM draft is slower than no speculation
+              # on GB10. A 4-bit draft would need a separate draft checkpoint in
+              # the same repo or vLLM source patches, so MTP stays off.
+              - --enable-auto-tool-choice
+              - --tool-call-parser
+              - glm47
+              - --reasoning-parser
+              - glm47
+            env: &env
+              # Weights are already on local disk; never resolve the repo again.
+              - name: HF_HUB_OFFLINE
+                value: "1"
+              - name: HF_HOME
+                value: /data/huggingface
+              - name: VLLM_CACHE_ROOT
+                value: /data/vllm-cache
+              - name: CUDA_CACHE_PATH
+                value: /data/nv-compute-cache
+              - name: FLASHINFER_WORKSPACE_BASE
+                value: /data
+              - name: MAX_JOBS
+                value: "2"
+              - name: POD_IP
+                valueFrom:
+                  fieldRef:
+                    fieldPath: status.podIP
+              - name: INFERENCE_INTERFACE
+                value: enP2p1s0f0np0
+              - name: API_PORT
+                value: "8300"
+              - name: NCCL_SOCKET_FAMILY
+                value: AF_INET
+              # RoCE over the direct rail. NCCL_NET=IB makes a broken RDMA path
+              # fail loudly instead of silently falling back to TCP sockets.
+              - name: NCCL_IB_DISABLE
+                value: "0"
+              - name: NCCL_NET
+                value: IB
+              # Leading "=" is NCCL's exact-match prefix; without it mlx5_2 would
+              # also match mlx5_20+. mlx5_2 port 1 is enP2p1s0f0np0 on both nodes.
+              - name: NCCL_IB_HCA
+                value: "=mlx5_2:1"
+              # Pick the IPv4 RoCE GID on the rail instead of pinning a GID index.
+              - name: NCCL_IB_ADDR_FAMILY
+                value: AF_INET
+              - name: NCCL_IB_ADDR_RANGE
+                value: 10.100.217.0/24
+              - name: NCCL_DEBUG
+                value: INFO
+            ports:
+              - name: http
+                containerPort: 8300
+                protocol: TCP
+            # No CPU limit: CFS throttling stalls decode steps. memory cannot
+            # cap the CUDA side on GB10 (unified memory is invisible to cgroup
+            # accounting); it reserves the node so nothing else is scheduled here.
+            resources: &resources
+              requests:
+                cpu: "8"
+                memory: 100Gi
+                nvidia.com/gpu: "1"
+                rdma/direct_rail: "1"
+              limits:
+                memory: 100Gi
+                nvidia.com/gpu: "1"
+                rdma/direct_rail: "1"
+            securityContext: &rdma
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ALL]
+                # RDMA memory registration must not be capped by the default
+                # locked-memory limit. The container stays unprivileged.
+                add: [IPC_LOCK]
+            volumeMounts: &mounts
+              - name: bootstrap
+                mountPath: /opt/vllm-bootstrap
+                readOnly: true
+              - name: cache
+                mountPath: /data
+              - name: shm
+                mountPath: /dev/shm
+            # First start after the download: weights load plus graph capture
+            # and kernel warmup. 3600 s is deliberately generous; the readiness
+            # probe alone would kill the pod mid-compile.
+            startupProbe:
+              httpGet:
+                path: /health
+                port: http
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 360
+            readinessProbe:
+              httpGet:
+                path: /health
+                port: http
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
+            livenessProbe:
+              httpGet:
+                path: /health
+                port: http
+              periodSeconds: 30
+              timeoutSeconds: 10
+              failureThreshold: 6
+        volumes:
+          - name: bootstrap
+            configMap:
+              name: glm-53-flash-bootstrap
+          - name: cache
+            persistentVolumeClaim:
+              claimName: glm-53-flash-leader-cache
+          - name: shm
+            emptyDir:
+              medium: Memory
+              sizeLimit: 8Gi
+    workerTemplate:
+      metadata:
+        labels:
+          app.kubernetes.io/name: glm-53-flash
+          app.kubernetes.io/component: worker
+      spec:
+        nodeSelector:
+          kubernetes.io/arch: arm64
+          nvidia.com/gpu.product: NVIDIA-GB10-SHARED
+        securityContext:
+          runAsUser: 0
+          runAsGroup: 0
+          fsGroup: 0
+          seccompProfile:
+            type: RuntimeDefault
+        runtimeClassName: nvidia
+        hostNetwork: true
+        dnsPolicy: ClusterFirstWithHostNet
+        automountServiceAccountToken: false
+        terminationGracePeriodSeconds: 120
+        affinity:
+          podAntiAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              - topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: glm-53-flash
+                matchLabelKeys:
+                  - leaderworkerset.sigs.k8s.io/group-key
+        tolerations:
+          - key: nvidia.com/gpu
+            operator: Exists
+            effect: NoSchedule
+        # Same download as the leader, into the worker's own node-local disk.
+        initContainers: *init
+        containers:
+          - name: vllm
+            image: vllm/vllm-openai:v0.34.0
+            imagePullPolicy: IfNotPresent
+            command: [python3, /opt/vllm-bootstrap/bootstrap.py]
+            # Must match the leader's model args exactly, minus the API listener.
+            args:
+              - /data/model
+              - --served-model-name
+              - RedHatAI/GLM-5.3-Flash-NVFP4
+              - --tokenizer-mode
+              - glm5_next
+              - --distributed-executor-backend
+              - mp
+              - --tensor-parallel-size
+              - $(LWS_GROUP_SIZE) # 2
+              - --nnodes
+              - $(LWS_GROUP_SIZE) # 2
+              - --node-rank
+              - $(LWS_WORKER_INDEX) # 1
+              - --master-port
+              - "29505"
+              - --headless
+              - --gpu-memory-utilization
+              - "0.86"
+              - --kv-cache-memory-bytes
+              - 6G
+              - --max-model-len
+              - "262144"
+              - --max-num-seqs
+              - "4"
+              - --max-num-batched-tokens
+              - "8192"
+              - --enable-prefix-caching
+              - --compilation-config
+              - '{"cudagraph_mode":"FULL_DECODE_ONLY"}'
+              - --kernel-config
+              - '{"enable_flashinfer_autotune":false}'
+              - --limit-mm-per-prompt
+              - '{"image":4,"video":0}'
+              - --mm-processor-cache-gb
+              - "0"
+              - --default-chat-template-kwargs
+              - '{"reasoning_effort":"low"}'
+              - --enable-auto-tool-choice
+              - --tool-call-parser
+              - glm47
+              - --reasoning-parser
+              - glm47
+            env: *env
+            resources: *resources
+            securityContext: *rdma
+            volumeMounts: *mounts
+            # Headless workers expose no HTTP API. Gate readiness on the group's
+            # leader health, not a fictitious local port: this measures group
+            # readiness, which is the only state a TP rank has on its own.
+            readinessProbe:
+              exec:
+                command:
+                  - python3
+                  - /opt/vllm-bootstrap/bootstrap.py
+                  - --check-leader-health
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
+        volumes:
+          - name: bootstrap
+            configMap:
+              name: glm-53-flash-bootstrap
+          - name: cache
+            persistentVolumeClaim:
+              claimName: glm-53-flash-worker-cache
+          - name: shm
+            emptyDir:
+              medium: Memory
+              sizeLimit: 8Gi

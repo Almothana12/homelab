@@ -1,0 +1,29 @@
+# One cache per rank, each on the node its pod first lands on
+# (openebs-hostpath, WaitForFirstConsumer, cannot grow).
+# 197.9 GB of NVFP4 weights plus compile/kernel caches, beside DeepSeek's ~402 GB.
+# openebs-hostpath does not enforce the size (no XFSQuota on the StorageClass): only real
+# free space counts. 2026-12: gpu-1 local-storage rebuilt to ~848 GB, gpu-2's Qwen
+# llama.cpp cache dropped, so both nodes hold both models.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: glm-53-flash-leader-cache
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: openebs-hostpath
+  resources:
+    requests:
+      storage: 250Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: glm-53-flash-worker-cache
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: openebs-hostpath
+  resources:
+    requests:
+      storage: 250Gi

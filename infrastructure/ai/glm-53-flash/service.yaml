@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: glm-53-flash-api
+  labels:
+    app.kubernetes.io/name: glm-53-flash
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: glm-53-flash
+    app.kubernetes.io/component: leader
+  ports:
+    - name: http
+      port: 8300
+      targetPort: http
