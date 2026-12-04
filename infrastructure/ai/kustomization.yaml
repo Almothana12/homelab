@@ -12,3 +12,4 @@ resources:
   - qwen-38-27b-unc-nvfp4-tp2
   - deepseek-v41-flash-1017
   - glm-53-flash
+  - qwen4-35b-a3b

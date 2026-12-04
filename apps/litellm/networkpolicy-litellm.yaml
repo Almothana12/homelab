@@ -64,6 +64,8 @@ spec:
               protocol: TCP
             - port: "8300"
               protocol: TCP
+            - port: "8400"
+              protocol: TCP
     # To llama.cpp
     - toEndpoints:
         - matchLabels:

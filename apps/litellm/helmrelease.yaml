@@ -54,27 +54,18 @@ spec:
 
     proxy_config:
       model_list:
-        # - model_name: DeepSeek-V4.1-Flash-1017-EXL3
-        #   litellm_params:
-        #     model: hosted_vllm/DeepSeek-V4.1-Flash-1017-EXL3
-        #     api_base: http://deepseek-v41-flash-api.ai.svc.cluster.local:8100/v1
-        #   model_info:
-        #     max_input_tokens: 262144 # Keep in sync with --max-model-len
-        #     max_output_tokens: 131072
-        # GLM-5.3-Flash NVFP4, vLLM TP2 (infrastructure/ai/glm-53-flash). Shares both Sparks
-        # with DeepSeek above: only one runs at a time; switch the aliases with the replicas.
-        - model_name: RedHatAI/GLM-5.3-Flash-NVFP4
+        - model_name: Qwen/Qwen4-35B-A3B-FP8
           litellm_params:
-            model: hosted_vllm/RedHatAI/GLM-5.3-Flash-NVFP4
-            api_base: http://glm-53-flash-api.ai.svc.cluster.local:8300/v1
+            model: hosted_vllm/Qwen/Qwen4-35B-A3B-FP8
+            api_base: http://qwen4-35b-a3b.ai.svc.cluster.local:8400/v1
           model_info:
             max_input_tokens: 262144 # Keep in sync with --max-model-len
             max_output_tokens: 131072
       router_settings:
         model_group_alias:
-          default: RedHatAI/GLM-5.3-Flash-NVFP4
-          coder: RedHatAI/GLM-5.3-Flash-NVFP4
-          fast: RedHatAI/GLM-5.3-Flash-NVFP4
+          default: Qwen/Qwen4-35B-A3B-FP8
+          coder: Qwen/Qwen4-35B-A3B-FP8
+          fast: Qwen/Qwen4-35B-A3B-FP8
       litellm_settings:
         callbacks: ["smtp_email"]
       general_settings:
