@@ -17,7 +17,7 @@ spec:
       image:
         registry: docker.io
         repository: fosrl/newt
-        tag: "1.20.1"
+        tag: "1.21.0"
     newtInstances:
       - name: main-tunnel
         enabled: true
