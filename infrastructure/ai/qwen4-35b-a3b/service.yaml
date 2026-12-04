@@ -6,8 +6,10 @@ metadata:
     app.kubernetes.io/name: qwen4-35b-a3b
 spec:
   type: ClusterIP
+  # Leader only: the headless TP worker has no API listener.
   selector:
     app.kubernetes.io/name: qwen4-35b-a3b
+    app.kubernetes.io/component: leader
   ports:
     - name: http
       port: 8400

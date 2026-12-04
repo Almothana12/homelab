@@ -9,3 +9,16 @@ spec:
   resources:
     requests:
       storage: 75Gi
+---
+# TP rank 1 on gpu-1 (same pinned FP8 revision). Pre-filled 2026-12-04 from the TP2 experiment.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: qwen4-35b-a3b-worker-cache
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: openebs-hostpath
+  resources:
+    requests:
+      storage: 75Gi
