@@ -201,12 +201,10 @@ spec:
               - name: http
                 containerPort: 8400
                 protocol: TCP
-            # No CPU limit: CFS throttling stalls decode steps. memory cannot cap the CUDA side on
-            # GB10 (unified memory is invisible to cgroups); it reserves the node.
             resources: &resources
               requests:
                 cpu: "8"
-                memory: 96Gi
+                memory: 64Gi
                 nvidia.com/gpu: "1"
                 rdma/direct_rail: "1"
               limits:
