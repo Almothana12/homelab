@@ -154,6 +154,9 @@ spec:
               - qwen4
               - --reasoning-parser
               - qwen4
+              # Silence the access-log spam from the readiness/liveness probes and Prometheus scrape
+              - --disable-access-log-for-endpoints
+              - /health,/metrics
             env: &env
               # Weights are already on local disk; never resolve the repo again.
               - name: HF_HUB_OFFLINE
