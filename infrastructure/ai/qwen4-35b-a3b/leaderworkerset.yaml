@@ -51,7 +51,7 @@ spec:
             effect: NoSchedule
         initContainers: &init
           - name: download
-            image: vllm/vllm-openai:qwen4
+            image: vllm/vllm-openai:nightly-f8d35134050854e7f3fabae9d16a070d98132e05
             imagePullPolicy: IfNotPresent
             command: [bash, -ceu]
             args:
@@ -85,7 +85,7 @@ spec:
                 mountPath: /data
         containers:
           - name: vllm
-            image: vllm/vllm-openai:qwen4
+            image: vllm/vllm-openai:nightly-f8d35134050854e7f3fabae9d16a070d98132e05
             imagePullPolicy: IfNotPresent
             command: [python3, /opt/vllm-bootstrap/bootstrap.py]
             args:
@@ -123,7 +123,7 @@ spec:
               - "4"
               - --max-num-batched-tokens
               - "8192"
-              # No --mamba-cache-mode: the qwen4 image no longer has it.
+              # No --mamba-cache-mode: the image does not have it.
               - --enable-prefix-caching
               # Keep the DeltaNet recurrent state in fp32 (accuracy parity).
               - --mamba-ssm-cache-dtype
@@ -299,7 +299,7 @@ spec:
         initContainers: *init
         containers:
           - name: vllm
-            image: vllm/vllm-openai:qwen4
+            image: vllm/vllm-openai:nightly-f8d35134050854e7f3fabae9d16a070d98132e05
             imagePullPolicy: IfNotPresent
             command: [python3, /opt/vllm-bootstrap/bootstrap.py]
             # Must match the leader's model args exactly, minus the API listener.
