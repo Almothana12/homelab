@@ -114,11 +114,12 @@ spec:
               - --gpu-memory-utilization
               - "0.70"
               # Per rank. Only the 10 sparse-attention layers keep a per-token KV cache, so at
-              # TP2 this pool holds 1.32M tokens (5.03x a 262144-token request).
+              # TP2 this pool holds 1.32M tokens (2.52x a 524288-token request; a full-length
+              # request needs ~6.4 GiB/rank). Native max is 1048576 (config.json).
               - --kv-cache-memory-bytes
               - 16G
               - --max-model-len
-              - "262144"
+              - "524288"
               - --max-num-seqs
               - "4"
               - --max-num-batched-tokens
@@ -324,7 +325,7 @@ spec:
               - --kv-cache-memory-bytes
               - 16G
               - --max-model-len
-              - "262144"
+              - "524288"
               - --max-num-seqs
               - "4"
               - --max-num-batched-tokens
