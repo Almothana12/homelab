@@ -52,7 +52,7 @@ spec:
             effect: NoSchedule
         initContainers: &init
           - name: download
-            image: vllm/vllm-openai:v0.34.0
+            image: vllm/vllm-openai:v0.35.0
             imagePullPolicy: IfNotPresent
             command: [bash, -ceu]
             args:
@@ -86,7 +86,7 @@ spec:
                 mountPath: /data
         containers:
           - name: vllm
-            image: vllm/vllm-openai:v0.34.0
+            image: vllm/vllm-openai:v0.35.0
             imagePullPolicy: IfNotPresent
             command: [python3, /opt/vllm-bootstrap/bootstrap.py]
             args:
@@ -304,7 +304,7 @@ spec:
         initContainers: *init
         containers:
           - name: vllm
-            image: vllm/vllm-openai:v0.34.0
+            image: vllm/vllm-openai:v0.35.0
             imagePullPolicy: IfNotPresent
             command: [python3, /opt/vllm-bootstrap/bootstrap.py]
             # Must match the leader's model args exactly, minus the API listener.
