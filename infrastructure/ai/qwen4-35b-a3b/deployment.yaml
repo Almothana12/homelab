@@ -112,12 +112,12 @@ spec:
             - bfloat16
             - --kv-cache-dtype
             - auto
-            # 0.60 of 121.6 GiB: weights 23.5 GiB + 43 GiB KV pool = 1.83M tokens (6.96x a full
-            # 262144-token request).
+            # 0.60 of 121.6 GiB: weights 23.5 GiB + 43 GiB KV pool = 1.83M tokens (3.5x a full
+            # 524288-token request). Recipe default is 262144; native max is 1048576.
             - --gpu-memory-utilization
             - "0.60"
             - --max-model-len
-            - "262144"
+            - "524288"
             - --enable-auto-tool-choice
             - --tool-call-parser
             - qwen4
