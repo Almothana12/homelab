@@ -1,0 +1,221 @@
+# Qwen4-35B-A3B on ONE Spark (gpu-2): prestonlogan/Qwen4-35B-Single-DGX-Spark v1.6.0 recipe as published
+# (RadixArk NVFP4 experts + online NVFP4/FP8 for the dense layers + DFlash2 drafter, k=3).
+# Measured 2026-12-08/09 on one Spark against the live FP8 TP2 LWS (aiperf/tuning/qwen4-cand-20261208):
+#   C1 121.5 / 126.1 tok/s (TP2 FP8 + 1207 MTP head: 93.7), C4 215-225 tok/s total (181),
+#   128k prefill 37 s (25 s), GSM8K 91.0/89.8%, MMLU-Pro 79.3/77.1% (FP8: 91.2%, 78.9%).
+# The recipe's DFlash2 patch is single-GPU only (it fails at TP2), and gpu-1 is now free to shut down.
+# Rollback: replicas 0 here, replicas 1 on leaderworkerset.yaml, re-suspend the gpu1-power CronJobs.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qwen4-35b-a3b
+spec:
+  replicas: 1
+  # RWO local PVC and a fixed host port: the old pod must be gone before the new one starts.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: qwen4-35b-a3b
+      app.kubernetes.io/component: leader
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: qwen4-35b-a3b
+        app.kubernetes.io/component: leader
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: arm64
+        nvidia.com/gpu.product: NVIDIA-GB10-SHARED
+        kubernetes.io/hostname: gpu-2
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        fsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
+      runtimeClassName: nvidia
+      # Same API address as the TP2 leader (192.168.0.65:8400), which LiteLLM's policy already allows.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      initContainers:
+        - name: download
+          image: vllm/vllm-openai:qwen4-arm64-cu132@sha256:d835af2c76ac370346ada7d8e8e61152fbf0a401b03f7732be3039fb49951d67
+          imagePullPolicy: IfNotPresent
+          command: [bash, -ceu]
+          args:
+            - |
+              hf download RadixArk/Qwen4-35B-A3B-NVFP4 \
+                --revision 7d83fac3c8f038eebf69d6373e332853fb5001a7 \
+                --local-dir /data/nvfp4 --max-workers 2
+              hf download RadixArk/Qwen4-35B-A3B-Dflash2 \
+                --revision cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7 \
+                --local-dir /data/dflash2 --max-workers 2
+              test -s /data/nvfp4/model.safetensors.index.json
+              test -s /data/dflash2/config.json
+              # The recipe's vLLM patch (DFlash2 taps, FP8 draft head), pinned to v1.6.0 and
+              # checksum-verified. It checks the image's vLLM file hashes before patching.
+              mkdir -p /data/tools
+              curl -fsSL -o /data/tools/apply_dflash2_taps.py \
+                https://raw.githubusercontent.com/prestonlogan/Qwen4-35B-Single-DGX-Spark/2020f8c51f7de00775e4025660fffc49d3cfcbda/tools/apply_dflash2_taps.py
+              echo "6ad709be41efe12aac876d7b92576bfdd0839d0f891bb69461d163dd0c85768b  /data/tools/apply_dflash2_taps.py" | sha256sum -c
+          env:
+            - name: HF_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hf-token
+                  key: token
+            - name: HF_ENDPOINT
+              value: http://olah.olah.svc.cluster.local
+            - name: HF_HOME
+              value: /data/huggingface
+          resources:
+            requests:
+              cpu: "2"
+              memory: 2Gi
+            # hf download's Xet buffers OOM at 8-12Gi with the default workers.
+            limits:
+              memory: 16Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: cache
+              mountPath: /data
+      containers:
+        - name: vllm
+          # The recipe's image, digest-pinned: apply_dflash2_taps.py is hash-checked against this
+          # exact vLLM build and refuses any other.
+          image: vllm/vllm-openai:qwen4-arm64-cu132@sha256:d835af2c76ac370346ada7d8e8e61152fbf0a401b03f7732be3039fb49951d67
+          imagePullPolicy: IfNotPresent
+          command: [bash, -c, 'python3 /data/tools/apply_dflash2_taps.py && exec vllm serve "$@"', --]
+          # The recipe's tools/serve.sh flags, written out.
+          args:
+            - /data/nvfp4
+            - --served-model-name
+            - RadixArk/Qwen4-35B-A3B-NVFP4
+            - --host
+            - $(POD_IP)
+            - --port
+            - "8400"
+            # Tokenizer is Python code in the repo (tokenization_qwen4.py); pinned revision.
+            - --trust-remote-code
+            - --dtype
+            - bfloat16
+            - --kv-cache-dtype
+            - auto
+            # 0.60 of 121.6 GiB: weights 23.5 GiB + 43 GiB KV pool = 1.83M tokens (6.96x a full
+            # 262144-token request).
+            - --gpu-memory-utilization
+            - "0.60"
+            - --max-model-len
+            - "262144"
+            - --enable-auto-tool-choice
+            - --tool-call-parser
+            - qwen4
+            - --reasoning-parser
+            - qwen4
+            - --attention-config.indexer_kv_dtype
+            - bf16
+            # PLE/n-gram table read from disk instead of ~35 GB pinned host RAM.
+            - --engram-config
+            - '{"disk_offload":true}'
+            - --disable-flashinfer-autotune
+            # Online quantization of the layers RadixArk left in BF16: DeltaNet and shared experts
+            # NVFP4 weight-only, attention FP8 per-channel.
+            - --quantization-config
+            - '{"targets":{"re:.*\\.linear_attn\\.(in_proj_qkvz|out_proj)$":"nvfp4_weight_only","re:.*\\.mlp\\.shared_expert\\.(gate_up_proj|down_proj)$":"nvfp4_weight_only","re:.*\\.self_attn\\.(qkv_proj|o_proj)$":"fp8_per_channel"}}'
+            - --enable-prefix-caching
+            - --moe-backend
+            - marlin
+            - --speculative-config
+            - '{"method":"dflash","model":"/data/dflash2","num_speculative_tokens":3,"draft_sample_method":"probabilistic","rejection_sample_method":"block","draft_lm_head_quantization":"fp8","quantization_config":{"targets":{"re:.*\\.mlp\\.(gate_up_proj|down_proj)$":"nvfp4_weight_only","re:.*\\.fc$":"nvfp4_weight_only"}}}'
+            - --disable-access-log-for-endpoints
+            - /health,/metrics
+          env:
+            # Weights are already on local disk; never resolve the repo again.
+            - name: HF_HUB_OFFLINE
+              value: "1"
+            - name: HF_HOME
+              value: /data/huggingface
+            - name: VLLM_CACHE_ROOT
+              value: /data/vllm-cache-nvfp4
+            - name: TRITON_CACHE_DIR
+              value: /data/vllm-cache-nvfp4/triton
+            - name: CUDA_CACHE_PATH
+              value: /data/nv-compute-cache
+            - name: FLASHINFER_WORKSPACE_BASE
+              value: /data/vllm-cache-nvfp4
+            # First-boot JIT spawns multi-GB compiler jobs; GPU nodes have no swap.
+            - name: MAX_JOBS
+              value: "2"
+            # Recipe settings.
+            - name: VLLM_MARLIN_USE_ATOMIC_ADD
+              value: "1"
+            - name: VLLM_USE_RUST_FRONTEND
+              value: "1"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+          ports:
+            - name: http
+              containerPort: 8400
+              protocol: TCP
+          resources:
+            requests:
+              cpu: "8"
+              memory: 64Gi
+              nvidia.com/gpu: "1"
+            limits:
+              memory: 96Gi
+              nvidia.com/gpu: "1"
+          # Root without privilege escalation: the patch rewrites files in the image's vLLM package.
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: cache
+              mountPath: /data
+            - name: shm
+              mountPath: /dev/shm
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 360
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 6
+      volumes:
+        - name: cache
+          persistentVolumeClaim:
+            claimName: qwen4-35b-a3b-cache
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 8Gi

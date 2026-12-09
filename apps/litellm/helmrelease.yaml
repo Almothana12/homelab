@@ -54,18 +54,18 @@ spec:
 
     proxy_config:
       model_list:
-        - model_name: Qwen/Qwen4-35B-A3B-FP8
+        - model_name: RadixArk/Qwen4-35B-A3B-NVFP4
           litellm_params:
-            model: hosted_vllm/Qwen/Qwen4-35B-A3B-FP8
+            model: hosted_vllm/RadixArk/Qwen4-35B-A3B-NVFP4
             api_base: http://qwen4-35b-a3b.ai.svc.cluster.local:8400/v1
           model_info:
-            max_input_tokens: 524288 # Keep in sync with --max-model-len
+            max_input_tokens: 262144 # Keep in sync with --max-model-len
             max_output_tokens: 131072
       router_settings:
         model_group_alias:
-          default: Qwen/Qwen4-35B-A3B-FP8
-          coder: Qwen/Qwen4-35B-A3B-FP8
-          fast: Qwen/Qwen4-35B-A3B-FP8
+          default: RadixArk/Qwen4-35B-A3B-NVFP4
+          coder: RadixArk/Qwen4-35B-A3B-NVFP4
+          fast: RadixArk/Qwen4-35B-A3B-NVFP4
       litellm_settings:
         callbacks: ["smtp_email"]
       general_settings:

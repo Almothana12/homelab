@@ -3,7 +3,7 @@ kind: LeaderWorkerSet
 metadata:
   name: qwen4-35b-a3b-tp2
 spec:
-  replicas: 1
+  replicas: 0
   # LeaderReady would deadlock: the leader needs its worker to initialize TP.
   startupPolicy: LeaderCreated
   rolloutStrategy:
