@@ -57,7 +57,7 @@ spec:
             args:
               - |
                 hf download Qwen/Qwen4-35B-A3B-FP8 \
-                  --revision 4d35041fcd017a5608bd83bb65388757919d029c \
+                  --revision 96ea0a8503cae69ab63ba4710bce595e50d2998e \
                   --local-dir /data/model
                 test -s /data/model/model.safetensors.index.json
             env:
