@@ -7,3 +7,4 @@ resources:
   - deployment-convertx.yaml
   - service-convertx.yaml
   - ingress-convertx.yaml
+  - networkpolicy-convertx.yaml

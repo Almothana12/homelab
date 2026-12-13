@@ -6,3 +6,4 @@ resources:
   - deployment-metube.yaml
   - service-metube.yaml
   - ingress-metube.yaml
+  - networkpolicy-metube.yaml

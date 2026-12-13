@@ -8,3 +8,4 @@ resources:
   - deployment-kiwix.yaml
   - service-kiwix.yaml
   - ingress-kiwix.yaml
+  - networkpolicy-kiwix.yaml

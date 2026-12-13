@@ -1,0 +1,19 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: convertx
+spec:
+  endpointSelector:
+    matchLabels:
+      app: convertx
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+  # no egress
+  egress:
+    - toEntities:
+        - none
