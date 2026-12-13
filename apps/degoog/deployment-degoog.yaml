@@ -29,7 +29,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: degoog
-          image: ghcr.io/degoog-org/degoog:1.2.0
+          image: ghcr.io/degoog-org/degoog:1.3.0
           # Skip /entrypoint.sh: it chowns /app/data and su-execs from root,
           # which fails as non-root. fsGroup handles the ownership instead.
           command: ["bun", "run", "src/server/index.ts"]
