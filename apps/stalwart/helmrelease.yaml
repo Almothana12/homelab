@@ -56,8 +56,7 @@ spec:
 
     # Extra environment variables injected into the container, for
     # store credentials that live in plain text.
-    extraEnv:
-      STALWART_UPDATE_ROLE_PERMISSIONS: "true"
+    extraEnv: {}
 
     # Extra environment variables injected from the managed Secret.
     # Use this for anything sensitive (database passwords, S3 keys, etc.).
