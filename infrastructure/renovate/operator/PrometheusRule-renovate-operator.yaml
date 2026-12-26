@@ -1,4 +1,4 @@
-# From: https://github.com/mogenius/renovate-operator/blob/main/docs/metrics.md
+# From: https://github.com/mogenius/renovate-operator/blob/main/docs/operations/metrics.md
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -44,6 +44,15 @@ spec:
           annotations:
             summary: "Renovate schedule overdue for {{ $labels.renovate_job }}"
             description: "The next planned run is more than an hour in the past."
+
+        - alert: RenovateJobSuspended
+          expr: renovate_operator_renovatejob_suspended == 1
+          for: 12h
+          labels:
+            severity: info
+          annotations:
+            summary: "Renovate job {{ $labels.renovate_job }} has been suspended for 12h"
+            description: "No new run starts while spec.suspend is true. Set it back to false once the reason for pausing is gone."
 
         # SecOps: sustained webhook HMAC signature failures - forged or misconfigured webhooks.
         - alert: RenovateWebhookSignatureFailures
