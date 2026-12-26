@@ -3,15 +3,27 @@
   "extends": [
     "config:recommended"
   ],
+  "logLevelRemap": [
+    {
+      "description": "Missing timestamps are expected; avoid paging RenovateDependencyIssues for this warning alone",
+      "matchMessage": "/^Some release.*did not have a releaseTimestamp, but as we're running with minimumReleaseAgeBehaviour=timestamp-optional, proceeding/",
+      "newLogLevel": "info"
+    }
+  ],
   "packageRules": [
     {
-      "description": "Invidious tracks rolling tags (master/latest) pinned by digest; take every new build and automerge it",
-      "matchDatasources": ["docker"],
-      "matchPackageNames": [
-        "quay.io/invidious/invidious",
-        "quay.io/invidious/invidious-companion"
-      ],
+      "description": "Separate patches from minor upgrades so they can merge independently",
+      "matchFileNames": ["apps/**", "infrastructure/**", "k8s/**"],
+      "separateMinorPatch": true
+    },
+    {
+      "description": "Merge patches and digest refreshes without CI; wait five days when the registry supplies a timestamp",
+      "matchFileNames": ["apps/**", "infrastructure/**", "k8s/**"],
+      "matchUpdateTypes": ["patch", "digest"],
+      "minimumReleaseAge": "5 days",
+      "minimumReleaseAgeBehaviour": "timestamp-optional",
       "automerge": true,
+      "platformAutomerge": false,
       "ignoreTests": true
     },
     {
@@ -54,16 +66,6 @@
       "/k8s/.+\\.yaml$/",
       "/apps/.+\\.yaml$/",
       "/infrastructure/.+\\.yaml$/"
-    ],
-    "packageRules": [
-      {
-        "matchUpdateTypes": [
-          "minor",
-          "patch"
-        ],
-        "matchCurrentVersion": "!/^0/",
-        "automerge": true
-      }
     ]
   }
 }
