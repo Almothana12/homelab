@@ -7,4 +7,4 @@ spec:
   url: https://github.com/owncloud/ocis-charts
   ref:
     branch: main
-    commit: 36a4490a94c033c610fcda0de7a62d25206bff02
+    commit: d9fd9ac62ef4532a4b8ac8012389a1b41c1b1cf9
