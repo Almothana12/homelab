@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: plex
 resources:
   - PVC-slskd.yaml
+  - secret-slskd.yaml
   - deployment-slskd.yaml
   - service-slskd.yaml
   - networkpolicy-slskd.yaml

@@ -35,7 +35,17 @@ spec:
           ports:
             - name: http
               containerPort: 5030
+          envFrom:
+            - secretRef:
+                name: slskd
           env:
+            - name: SLSKD_USERNAME
+              value: "admin"
+            - name: SLSKD_API_KEY
+              value: "role=ReadWrite;$(SOULSYNC_API_KEY)"
+            # The image defaults to /.net, which is read-only.
+            - name: DOTNET_BUNDLE_EXTRACT_BASE_DIR
+              value: /tmp/.net
             - name: SLSKD_REMOTE_CONFIGURATION
               value: "true"
           resources:
@@ -66,6 +76,8 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 5
           volumeMounts:
+            - name: tmp
+              mountPath: /tmp
             - name: state
               mountPath: /app
             - name: library
@@ -75,6 +87,9 @@ spec:
               mountPath: /music
               subPath: music
       volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 512Mi
         - name: library
           persistentVolumeClaim:
             claimName: plex-library
