@@ -1,0 +1,186 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: soulsync
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: soulsync
+  template:
+    metadata:
+      labels:
+        app: soulsync
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: soulsync
+          image: docker.io/boulderbadgedad/soulsync:3.8.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: http
+              containerPort: 8008
+          env:
+            - name: TZ
+              value: Asia/Riyadh
+            - name: SOULSYNC_IN_DOCKER
+              value: "1"
+            - name: SOULSYNC_CONFIG_PATH
+              value: /app/config/config.json
+            - name: SOULSYNC_CONNECT_DISABLE
+              value: "1"
+            - name: HOME
+              value: /home/soulsync
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: OPENBLAS_NUM_THREADS
+              value: "1"
+            - name: OMP_NUM_THREADS
+              value: "1"
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          # startup-status returns 200 even during migrations; setup/status waits for Flask.
+          startupProbe:
+            httpGet:
+              path: /api/setup/status
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 90
+          readinessProbe:
+            httpGet:
+              path: /api/setup/status
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/startup-status
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: home
+              mountPath: /home/soulsync
+            - name: state
+              mountPath: /app/config
+              subPath: config
+            - name: state
+              mountPath: /app/data
+              subPath: data
+            - name: state
+              mountPath: /app/logs
+              subPath: logs
+            - name: state
+              mountPath: /app/downloads
+              subPath: downloads
+            - name: music
+              mountPath: /app/Transfer
+              subPath: music
+            - name: state
+              mountPath: /app/Staging
+              subPath: Staging
+            - name: state
+              mountPath: /app/Stream
+              subPath: Stream
+            - name: state
+              mountPath: /app/storage
+              subPath: storage
+            - name: state
+              mountPath: /app/MusicVideos
+              subPath: MusicVideos
+            - name: state
+              mountPath: /app/scripts
+              subPath: scripts
+            - name: state
+              mountPath: /app/podcasts
+              subPath: podcasts
+            - name: state
+              mountPath: /app/audiobooks
+              subPath: audiobooks
+            - name: state
+              mountPath: /app/Playlists
+              subPath: Playlists
+            - name: state
+              mountPath: /app/games
+              subPath: games
+            - name: library
+              mountPath: /library/movies
+              subPath: movies
+              readOnly: true
+              recursiveReadOnly: Enabled
+            - name: library
+              mountPath: /library/tv-shows
+              subPath: tv-shows
+              readOnly: true
+              recursiveReadOnly: Enabled
+            - name: library
+              mountPath: /library/anime
+              subPath: anime
+              readOnly: true
+              recursiveReadOnly: Enabled
+            - name: library
+              mountPath: /library/myanime
+              subPath: myanime
+              readOnly: true
+              recursiveReadOnly: Enabled
+            - name: library
+              mountPath: /library/youtube
+              subPath: youtube
+              readOnly: true
+              recursiveReadOnly: Enabled
+            - name: library
+              mountPath: /library/audiobooks
+              subPath: audiobooks
+              readOnly: true
+              recursiveReadOnly: Enabled
+            - name: library
+              mountPath: /library/podcasts
+              subPath: podcasts
+              readOnly: true
+              recursiveReadOnly: Enabled
+            - name: library
+              mountPath: /library/books
+              subPath: books
+              readOnly: true
+              recursiveReadOnly: Enabled
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: soulsync
+        - name: music
+          persistentVolumeClaim:
+            claimName: plex-library
+        - name: library
+          persistentVolumeClaim:
+            claimName: plex-library
+            readOnly: true
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: home
+          emptyDir:
+            sizeLimit: 512Mi
