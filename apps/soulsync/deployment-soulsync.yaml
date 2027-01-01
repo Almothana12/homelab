@@ -38,6 +38,8 @@ spec:
           env:
             - name: TZ
               value: Asia/Riyadh
+            - name: SOULSYNC_MUSIC_ONLY
+              value: "1"
             - name: SOULSYNC_IN_DOCKER
               value: "1"
             - name: SOULSYNC_CONFIG_PATH
@@ -127,46 +129,6 @@ spec:
             - name: state
               mountPath: /app/games
               subPath: games
-            - name: library
-              mountPath: /library/movies
-              subPath: movies
-              readOnly: true
-              recursiveReadOnly: Enabled
-            - name: library
-              mountPath: /library/tv-shows
-              subPath: tv-shows
-              readOnly: true
-              recursiveReadOnly: Enabled
-            - name: library
-              mountPath: /library/anime
-              subPath: anime
-              readOnly: true
-              recursiveReadOnly: Enabled
-            - name: library
-              mountPath: /library/myanime
-              subPath: myanime
-              readOnly: true
-              recursiveReadOnly: Enabled
-            - name: library
-              mountPath: /library/youtube
-              subPath: youtube
-              readOnly: true
-              recursiveReadOnly: Enabled
-            - name: library
-              mountPath: /library/audiobooks
-              subPath: audiobooks
-              readOnly: true
-              recursiveReadOnly: Enabled
-            - name: library
-              mountPath: /library/podcasts
-              subPath: podcasts
-              readOnly: true
-              recursiveReadOnly: Enabled
-            - name: library
-              mountPath: /library/books
-              subPath: books
-              readOnly: true
-              recursiveReadOnly: Enabled
       volumes:
         - name: state
           persistentVolumeClaim:
