@@ -104,6 +104,9 @@ spec:
             serviceName: soulsync
             namespace: plex
         - k8sService:
+            serviceName: slskd
+            namespace: plex
+        - k8sService:
             serviceName: tracktor-1
             namespace: tracktor
         - k8sService:
