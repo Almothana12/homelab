@@ -1,0 +1,21 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: droppedneedle
+spec:
+  ingressClassName: cilium
+  rules:
+  - host: droppedneedle.almothana.xyz
+    http:
+      paths:
+      - backend:
+          service:
+            name: droppedneedle
+            port:
+              number: 8688
+        path: /
+        pathType: Prefix
+  tls:
+    - hosts:
+        - droppedneedle.almothana.xyz
+      secretName: almothana-xyz-tls

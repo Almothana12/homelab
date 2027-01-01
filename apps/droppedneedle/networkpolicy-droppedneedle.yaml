@@ -1,0 +1,73 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: droppedneedle
+spec:
+  endpointSelector:
+    matchLabels:
+      app: droppedneedle
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8688"
+              protocol: TCP
+    # From Authentik
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: authentik
+            app.kubernetes.io/name: authentik
+            app.kubernetes.io/component: server
+      toPorts:
+        - ports:
+            - port: "8688"
+              protocol: TCP
+  egress:
+    - toServices:
+        - k8sService:
+            serviceName: slskd
+            namespace: plex
+      toPorts:
+        - ports:
+            - port: "5030"
+              protocol: TCP
+    # To DNS
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    # Optional native OIDC: sso.almothana.sa via the Cilium ingress VIP.
+    - toEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toCIDRSet:
+        - cidr: 192.168.0.245/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # Public HTTPS for MusicBrainz, cover art and other metadata.
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
+        - cidr: ::/0
+          except:
+            - fc00::/7
+            - fe80::/10
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

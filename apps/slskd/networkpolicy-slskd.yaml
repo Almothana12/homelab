@@ -16,6 +16,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: plex
             app: soulsync
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: plex
+            app: droppedneedle
       toPorts:
         - ports:
             - port: "5030"

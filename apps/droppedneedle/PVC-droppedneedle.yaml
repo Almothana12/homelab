@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: droppedneedle
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: rawfile-localpv
+  resources:
+    requests:
+      storage: 10Gi
