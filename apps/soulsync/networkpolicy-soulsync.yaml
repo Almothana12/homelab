@@ -18,6 +18,14 @@ spec:
             - port: "8008"
               protocol: TCP
   egress:
+    - toServices:
+        - k8sService:
+            serviceName: slskd
+            namespace: plex
+      toPorts:
+        - ports:
+            - port: "5030"
+              protocol: TCP
     # To DNS
     - toEndpoints:
         - matchLabels:

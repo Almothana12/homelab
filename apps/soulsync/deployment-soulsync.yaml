@@ -96,9 +96,9 @@ spec:
             - name: state
               mountPath: /app/logs
               subPath: logs
-            - name: state
+            - name: library
               mountPath: /app/downloads
-              subPath: downloads
+              subPath: downloads/slskd
             - name: library
               mountPath: /app/Transfer
               subPath: music
