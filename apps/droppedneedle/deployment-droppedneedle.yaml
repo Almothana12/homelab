@@ -40,6 +40,9 @@ spec:
               value: Asia/Riyadh
             - name: HOME
               value: /tmp
+            # Jellyfin (911) and SMB readers are outside DroppedNeedle's group.
+            - name: UMASK
+              value: "022"
             - name: TRUSTED_PROXY_IPS
               value: "10.244.0.0/16,fd00:10:244::/48"
             - name: DISCOVER_WARMER_ENABLED
