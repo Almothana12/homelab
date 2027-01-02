@@ -26,6 +26,22 @@ spec:
         - ports:
             - port: "5030"
               protocol: TCP
+    - toServices:
+        - k8sService:
+            serviceName: prowlarr
+            namespace: plex
+      toPorts:
+        - ports:
+            - port: "9696"
+              protocol: TCP
+    - toServices:
+        - k8sService:
+            serviceName: transmission
+            namespace: plex
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
     # To DNS
     - toEndpoints:
         - matchLabels:
