@@ -48,6 +48,13 @@ spec:
               value: /tmp/.net
             - name: SLSKD_REMOTE_CONFIGURATION
               value: "true"
+            - name: SLSKD_SHARED_DIR
+              value: /music
+            # Keep SoulSync trash, hidden paths and Synology metadata off Soulseek.
+            - name: SLSKD_SHARE_FILTER
+              value: '(^|[/\\])(\.|@eaDir([/\\]|$)|#recycle([/\\]|$))'
+            - name: SLSKD_SHARE_CACHE_RETENTION
+              value: "60"
           resources:
             requests:
               cpu: 50m
