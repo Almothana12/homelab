@@ -89,12 +89,12 @@ spec:
             - name: state
               mountPath: /data/music
               subPath: music
-            # Only the trial library above is a writable music destination.
             - name: library
               mountPath: /data/existing
               subPath: music
-              readOnly: true
-              recursiveReadOnly: Enabled
+            - name: library
+              mountPath: /data/import
+              subPath: music-import
             - name: library
               mountPath: /data/downloads/slskd
               subPath: downloads/slskd
